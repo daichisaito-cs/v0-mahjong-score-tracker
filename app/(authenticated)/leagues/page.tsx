@@ -104,7 +104,7 @@ export default async function LeaguesPage() {
           <h1 className="text-2xl font-bold text-foreground">リーグ</h1>
           <p className="text-muted-foreground">参加中のリーグ一覧</p>
         </div>
-        <Link href="/leagues/new">
+        <Link prefetch={false} href="/leagues/new">
           <Button className="gap-2">
             <Plus className="h-4 w-4" />
             新規作成
@@ -115,7 +115,7 @@ export default async function LeaguesPage() {
       {leagues.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2">
           {leagues.map((league) => (
-            <Link key={league.id} href={`/leagues/${league.id}`}>
+            <Link prefetch={false} key={league.id} href={`/leagues/${league.id}`}>
               <Card className="hover:bg-muted/40 transition-colors cursor-pointer h-full py-4 gap-0 border-border/70">
                 <CardHeader className="pt-1 pb-0">
                   <div className="flex items-start justify-between gap-3">
@@ -164,7 +164,7 @@ export default async function LeaguesPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground mb-4">まだリーグに参加していません</p>
-            <Link href="/leagues/new">
+            <Link prefetch={false} href="/leagues/new">
               <Button>リーグを作成する</Button>
             </Link>
           </CardContent>

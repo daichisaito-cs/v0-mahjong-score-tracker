@@ -128,7 +128,7 @@ export default async function GamesPage() {
           <h1 className="text-2xl font-bold text-foreground">対局一覧</h1>
           <p className="text-muted-foreground">過去の対局履歴</p>
         </div>
-        <Link href="/games/new">
+        <Link prefetch={false} href="/games/new">
           <Button className="gap-2">
             <Plus className="h-4 w-4" />
             新規記録

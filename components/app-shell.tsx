@@ -114,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const timers = otherTabs.map(({ href }, index) =>
       window.setTimeout(() => {
         if (document.visibilityState === "visible" && window.location.pathname !== href) router.prefetch(href, { kind: PrefetchKind.FULL })
-      }, 350 + 550 * index)
+      }, 200 + 350 * index)
     )
     return () => timers.forEach(timer => window.clearTimeout(timer))
   }, [router])

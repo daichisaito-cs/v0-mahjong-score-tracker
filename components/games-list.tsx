@@ -229,7 +229,7 @@ export function GamesList({ games }: GamesListProps) {
       <Card>
         <CardContent className="py-12 text-center">
           <p className="text-muted-foreground mb-4">まだ対局記録がありません</p>
-          <Link href="/games/new">
+          <Link prefetch={false} href="/games/new">
             <Button>最初の対局を記録する</Button>
           </Link>
         </CardContent>
@@ -399,7 +399,7 @@ export function GamesList({ games }: GamesListProps) {
             {cardContent}
           </div>
         ) : (
-          <Link key={game.id} href={`/games/${game.id}`} className="block">
+          <Link prefetch={false} key={game.id} href={`/games/${game.id}`} className="block">
             {cardContent}
           </Link>
         )

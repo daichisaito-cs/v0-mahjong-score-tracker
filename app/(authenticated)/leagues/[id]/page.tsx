@@ -422,7 +422,7 @@ export default async function LeagueDetailPage({
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
           {isOwner && (
-            <Link href={`/leagues/${leagueId}/settings`}>
+            <Link prefetch={false} href={`/leagues/${leagueId}/settings`}>
               <Button variant="outline" size="icon">
                 <Settings className="h-4 w-4" />
               </Button>
@@ -431,7 +431,7 @@ export default async function LeagueDetailPage({
           {isOwner && (
             <LeagueMemberAdd leagueId={leagueId} userId={user.id} existingMemberIds={existingMemberIds} />
           )}
-          <Link href={`/games/new?league=${leagueId}`}>
+          <Link prefetch={false} href={`/games/new?league=${leagueId}`}>
             <Button size="sm" className="gap-2 w-full sm:w-auto">
               <Plus className="h-4 w-4" />
               対局を記録
@@ -479,7 +479,7 @@ export default async function LeagueDetailPage({
                         >
                           {rankLabel}
                         </div>
-                        <Link
+                        <Link prefetch={false}
                           href={`/users/${player.odIndex}`}
                           className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
@@ -490,7 +490,7 @@ export default async function LeagueDetailPage({
                         </Link>
                       </div>
                       <div className="min-w-0">
-                        <Link
+                        <Link prefetch={false}
                           href={`/users/${player.odIndex}`}
                           className="font-semibold truncate block hover:underline"
                           title={player.name}
@@ -546,7 +546,7 @@ export default async function LeagueDetailPage({
                   <tr key={player.odIndex} className="border-b last:border-0">
                     <td className="py-2 pr-3">
                       <div className="flex items-center gap-2">
-                        <Link
+                        <Link prefetch={false}
                           href={`/users/${player.odIndex}`}
                           className="flex items-center gap-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
@@ -597,7 +597,7 @@ export default async function LeagueDetailPage({
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0 pr-3">
                     <span className="text-sm font-semibold text-muted-foreground">#{player.rankLabel}</span>
-                    <Link
+                    <Link prefetch={false}
                       href={`/users/${player.odIndex}`}
                       className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -607,7 +607,7 @@ export default async function LeagueDetailPage({
                       </Avatar>
                     </Link>
                     <div className="min-w-0">
-                      <Link
+                      <Link prefetch={false}
                         href={`/users/${player.odIndex}`}
                         className="font-semibold text-sm truncate block hover:underline"
                         title={player.name}
@@ -641,7 +641,7 @@ export default async function LeagueDetailPage({
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0 pr-3">
                     <span className="text-sm font-semibold text-muted-foreground">#{player.rankLabel}</span>
-                    <Link
+                    <Link prefetch={false}
                       href={`/users/${player.odIndex}`}
                       className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -651,7 +651,7 @@ export default async function LeagueDetailPage({
                       </Avatar>
                     </Link>
                     <div className="min-w-0">
-                      <Link
+                      <Link prefetch={false}
                         href={`/users/${player.odIndex}`}
                         className="font-semibold text-sm truncate block hover:underline"
                         title={player.name}
@@ -689,7 +689,7 @@ export default async function LeagueDetailPage({
               <div key={player.key} className="rounded-lg border border-amber-200/70 bg-white px-3 py-2">
                 <div className="flex items-center gap-2">
                   {player.playerId ? (
-                    <Link
+                    <Link prefetch={false}
                       href={`/users/${player.playerId}`}
                       className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >

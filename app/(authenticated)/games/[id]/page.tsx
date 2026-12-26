@@ -23,7 +23,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ id:
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground mb-4">対局が見つかりませんでした</p>
-            <Link href="/games">
+            <Link prefetch={false} href="/games">
               <Button>対局一覧に戻る</Button>
             </Link>
           </CardContent>
@@ -69,7 +69,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ id:
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground mb-4">対局が見つかりませんでした</p>
-            <Link href="/games">
+            <Link prefetch={false} href="/games">
               <Button>対局一覧に戻る</Button>
             </Link>
           </CardContent>
@@ -121,7 +121,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
         {isOwner && (
-          <Link href={`/games/${gameId}/edit`}>
+          <Link prefetch={false} href={`/games/${gameId}/edit`}>
             <Button variant="outline" size="sm" className="gap-2 bg-transparent">
               <Edit className="h-4 w-4" />
               編集
@@ -218,7 +218,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ id:
                       {result.rank === 1 ? <Trophy className="h-5 w-5" /> : `${result.rank}位`}
                     </div>
                     {result.user_id ? (
-                      <Link href={`/users/${result.user_id}`} className="min-w-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <Link prefetch={false} href={`/users/${result.user_id}`} className="min-w-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         {playerCore}
                       </Link>
                     ) : (

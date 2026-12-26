@@ -26,7 +26,7 @@ export default async function RulesPage() {
           <h1 className="text-3xl font-bold">ルール</h1>
           <p className="text-muted-foreground mt-1">麻雀のルール設定を管理します</p>
         </div>
-        <Link href="/rules/new">
+        <Link prefetch={false} href="/rules/new">
           <Button className="gap-2">
             <Plus className="h-4 w-4" />
             新規作成
