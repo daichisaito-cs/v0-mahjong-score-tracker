@@ -41,7 +41,9 @@ export default async function GamesPage() {
   const gameIds = (myResultsRes.data || []).map((r: any) => r.game_id).filter(Boolean)
   const uniqueGameIds = Array.from(new Set(gameIds))
 
-  const participantGamePromises = chunk(uniqueGameIds, 20).map((ids) =>
+  // Neon binds IDs in SQL. Only PostgREST needs short URL-sized batches.
+  const batchSize = process.env.NEXT_PUBLIC_BACKEND === "neon" ? 10000 : 20
+  const participantGamePromises = chunk(uniqueGameIds, batchSize).map((ids) =>
     supabase.from("games").select(gameSelect).in("id", ids).order("played_at", { ascending: false }).limit(50),
   )
 
