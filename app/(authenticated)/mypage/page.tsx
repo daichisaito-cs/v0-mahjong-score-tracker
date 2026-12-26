@@ -1,3 +1,4 @@
+import { friendTotals } from "@/lib/neon/page-reads"
 import { redirect } from "next/navigation"
 import { createClientWithUser } from "@/lib/supabase/server"
 import { MyPageClient } from "./mypage-client"
@@ -92,13 +93,15 @@ export default async function MyPage({
     return rows
   }
 
-  const [results, rollupsRes] = await Promise.all([
-    fetchAllResults(),
-    supabase
-      .from("user_game_rollups")
-      .select("user_id, game_type, rolled_game_count, rolled_total_points")
-      .in("user_id", rankingIds),
-  ])
+  const [results, rollupsRes] = process.env.NEXT_PUBLIC_BACKEND === "neon"
+    ? await friendTotals(userId, rankingIds)
+    : await Promise.all([
+        fetchAllResults(),
+        supabase
+          .from("user_game_rollups")
+          .select("user_id, game_type, rolled_game_count, rolled_total_points")
+          .in("user_id", rankingIds),
+      ])
 
   const emptyStats = () => ({
     four_player: { games: 0, points: 0 },
@@ -111,7 +114,7 @@ export default async function MyPage({
     const gameType = row.games?.game_type as "four_player" | "three_player" | undefined
     const entry = gameType ? statsByUser[row.user_id]?.[gameType] : undefined
     if (!entry) continue
-    entry.games += 1
+    entry.games += Number(row.count ?? 1)
     entry.points += Number(row.point ?? 0)
   }
 

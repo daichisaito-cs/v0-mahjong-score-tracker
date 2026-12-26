@@ -56,7 +56,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ id:
         bonus_points,
         yakuman,
         created_at,
-        profiles (display_name)
+        profiles (display_name, avatar_url)
       )
     `,
     )
@@ -78,29 +78,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ id:
     )
   }
 
-  // Fetch avatar URLs for players
-  const userIds = Array.from(new Set((data.game_results || []).map((row: any) => row.user_id).filter(Boolean)))
-  const avatarMap = new Map<string, string | null>()
-  if (userIds.length > 0) {
-    const { data: avatarRows } = await supabase
-      .from("profiles")
-      .select("id, avatar_url")
-      .in("id", userIds)
-    ;(avatarRows || []).forEach((row: any) => {
-      avatarMap.set(row.id, row.avatar_url || null)
-    })
-  }
-
-  const game = {
-    ...data,
-    game_results: (data.game_results || []).map((row: any) => ({
-      ...row,
-      profiles: {
-        ...(row.profiles || {}),
-        avatar_url: row.user_id ? avatarMap.get(row.user_id) || null : null,
-      },
-    })),
-  } as any
+  const game = data as any
 
   const sortedResults = [...(game.game_results || [])].sort((a: any, b: any) => {
     if (a.rank !== b.rank) return a.rank - b.rank

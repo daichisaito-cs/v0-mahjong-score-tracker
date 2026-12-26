@@ -1,3 +1,4 @@
+import { ruleList } from "@/lib/neon/page-reads"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClientWithUser } from "@/lib/supabase/server"
@@ -11,7 +12,10 @@ export default async function RulesPage() {
 
   if (!user) redirect("/auth/login")
 
-  const { data, error } = await supabase.from("rules").select("*").order("created_at", { ascending: false })
+  const { data, error } = process.env.NEXT_PUBLIC_BACKEND === "neon"
+    ? await ruleList(user.id)
+    : await supabase.from("rules").select("*").order("created_at", { ascending: false })
+
   if (error) throw error
   const rules = (data as any[]) || []
 

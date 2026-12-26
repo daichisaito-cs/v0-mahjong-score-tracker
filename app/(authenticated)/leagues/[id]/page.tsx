@@ -1,3 +1,4 @@
+import { leagueData } from "@/lib/neon/page-reads"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { createClientWithUser } from "@/lib/supabase/server"
@@ -53,8 +54,13 @@ export default async function LeagueDetailPage({
 
   if (!user) redirect("/auth/login")
 
+  const snapshot = process.env.NEXT_PUBLIC_BACKEND === "neon" ? await leagueData(user.id, leagueId) : null
+
   // Round 1: 互いに依存しないクエリを並列実行
-  const [leagueRes, membersRes, gamesRes, rollupsRes] = await Promise.all([
+  const [leagueRes, membersRes, gamesRes, rollupsRes] = snapshot ? [
+    { data: snapshot.league, error: null }, { data: snapshot.members, error: null },
+    { data: snapshot.games, error: null }, { data: snapshot.rollups, error: null },
+  ] as const : await Promise.all([
     supabase.from("leagues").select("id, name, description, game_type, owner_id").eq("id", leagueId).single(),
     supabase.from("league_members").select("user_id, profiles(id, display_name, friend_code)").eq("league_id", leagueId),
     supabase
@@ -80,7 +86,7 @@ export default async function LeagueDetailPage({
 
   // Round 2: game_results と (必要なら) オーナープロフィールを並列実行
   const gameResultsPromise =
-    gameIds.length > 0
+    snapshot ? Promise.resolve({ data: snapshot.results, error: null }) : gameIds.length > 0
       ? supabase
           .from("game_results")
           .select(
@@ -90,7 +96,7 @@ export default async function LeagueDetailPage({
           .in("game_id", gameIds)
       : Promise.resolve({ data: [] as any[], error: null })
 
-  const ownerProfilePromise = ownerInMembers
+  const ownerProfilePromise = snapshot || ownerInMembers
     ? Promise.resolve({ data: null, error: null })
     : supabase.from("profiles").select("id, display_name").eq("id", league.owner_id).maybeSingle()
 
@@ -115,7 +121,7 @@ export default async function LeagueDetailPage({
   const avatarMap: Record<string, string | null> = {}
   const extraProfiles: Array<{ id: string; display_name: string | null }> = []
   if (seedIds.length > 0) {
-    const { data: profilesData, error: profilesError } = await supabase
+    const { data: profilesData, error: profilesError } = snapshot ? { data: snapshot.profiles, error: null } : await supabase
       .from("profiles")
       .select("id, display_name, avatar_url")
       .in("id", seedIds)

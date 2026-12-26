@@ -3,6 +3,7 @@
 import type React from "react"
 
 import Link from "next/link"
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types"
 import { usePathname, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -16,7 +17,7 @@ import {
 import { Home, List, Trophy, User, LogOut, Plus, Settings } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getOptimizedAvatarUrl } from "@/lib/avatar"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { BrandLogo } from "@/components/brand-logo"
 import { useQueryClient } from "@tanstack/react-query"
@@ -103,13 +104,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [queryClient])
 
-  // Only warm a destination when there is navigation intent.
-  const warmRoute = (href: string) => {
-    const conn = (navigator as any).connection
-    if (href !== pathname && !conn?.saveData && !["slow-2g", "2g"].includes(conn?.effectiveType)) {
-      router.prefetch(href)
-    }
-  }
+  // Give the current screen priority. Prime the other tabs in stages, once per shell.
+  const firstPath = useRef(pathname)
+  useEffect(() => {
+    const connection = (navigator as any).connection
+    if (connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType)) return
+    if (!navigation.some(item => item.href === firstPath.current)) return
+    const otherTabs = navigation.filter(item => item.href !== firstPath.current)
+    const timers = otherTabs.map(({ href }, index) =>
+      window.setTimeout(() => {
+        if (document.visibilityState === "visible" && window.location.pathname !== href) router.prefetch(href, { kind: PrefetchKind.FULL })
+      }, 350 + 550 * index)
+    )
+    return () => timers.forEach(timer => window.clearTimeout(timer))
+  }, [router])
 
   const handleSignOut = async () => {
     const supabase = createClient()
@@ -156,7 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   const showBadge = item.href === "/mypage" && pendingCount > 0
                   return (
                     <DropdownMenuItem key={item.name} asChild>
-                      <Link prefetch={false} href={item.href} onMouseEnter={() => warmRoute(item.href)} onTouchStart={() => warmRoute(item.href)} className="flex items-center gap-2">
+                      <Link prefetch={false} href={item.href} className="flex items-center gap-2">
                         <item.icon className="h-4 w-4" />
                         {item.name}
                         {showBadge && (
@@ -192,7 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 prefetch={false}
                 key={item.name}
-                href={item.href} onMouseEnter={() => warmRoute(item.href)} onTouchStart={() => warmRoute(item.href)}
+                href={item.href}
                 className={cn(
                   "flex flex-col items-center gap-1 px-3 py-2 text-xs relative",
                   isActive ? "text-primary" : "text-muted-foreground",
