@@ -496,7 +496,7 @@ export function FriendSection({
                   entry.isSelf && "ring-1 ring-chart-1/60",
                 )}
               >
-                <Link href={entry.isSelf ? "/dashboard" : `/users/${entry.id}?from=friends`} className="flex-1 min-w-0">
+                <Link prefetch={false} href={entry.isSelf ? "/dashboard" : `/users/${entry.id}?from=friends`} className="flex-1 min-w-0">
                   <div className="flex items-center gap-3">
                     <div
                       className={cn(

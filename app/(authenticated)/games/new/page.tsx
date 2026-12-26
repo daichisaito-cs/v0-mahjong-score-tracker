@@ -1,3 +1,4 @@
+import { entryOptions } from "@/lib/neon/page-reads"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { GameRecordForm } from "@/components/game-record-form"
@@ -123,18 +124,20 @@ export default async function NewGamePage({
   const [
     { data: myProfile }, friends, recentGames, carriedGamesDesc,
     { data: ownedLeagues }, { data: memberships }, { data: rules },
-  ] = await Promise.all([
-    supabase.from("profiles").select("display_name, avatar_url").eq("id", userId).single(),
-    fetchFriends(),
-    fetchRecentGames(),
-    fetchGamesWithResults(carryGameIds, true),
-    supabase.from("leagues").select("*").eq("owner_id", userId),
-    supabase.from("league_members").select("leagues(*)").eq("user_id", userId),
-    supabase
-      .from("rules")
-      .select("id, name, game_type, starting_points, return_points, uma_first, uma_second, uma_third, uma_fourth")
-      .order("created_at", { ascending: false }),
-  ])
+  ] = process.env.NEXT_PUBLIC_BACKEND === "neon"
+    ? await entryOptions(userId, carryGameIds)
+    : await Promise.all([
+        supabase.from("profiles").select("display_name, avatar_url").eq("id", userId).single(),
+        fetchFriends(),
+        fetchRecentGames(),
+        fetchGamesWithResults(carryGameIds, true),
+        supabase.from("leagues").select("*").eq("owner_id", userId),
+        supabase.from("league_members").select("leagues(*)").eq("user_id", userId),
+        supabase
+          .from("rules")
+          .select("id, name, game_type, starting_points, return_points, uma_first, uma_second, uma_third, uma_fourth")
+          .order("created_at", { ascending: false }),
+      ])
 
   // リーグをマージして重複を除去
   const memberLeagues = memberships?.map((m) => m.leagues).filter(Boolean) || []

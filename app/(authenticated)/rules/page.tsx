@@ -1,3 +1,4 @@
+import { ruleList } from "@/lib/neon/page-reads"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClientWithUser } from "@/lib/supabase/server"
@@ -11,7 +12,10 @@ export default async function RulesPage() {
 
   if (!user) redirect("/auth/login")
 
-  const { data, error } = await supabase.from("rules").select("*").order("created_at", { ascending: false })
+  const { data, error } = process.env.NEXT_PUBLIC_BACKEND === "neon"
+    ? await ruleList(user.id)
+    : await supabase.from("rules").select("*").order("created_at", { ascending: false })
+
   if (error) throw error
   const rules = (data as any[]) || []
 
@@ -22,7 +26,7 @@ export default async function RulesPage() {
           <h1 className="text-3xl font-bold">ルール</h1>
           <p className="text-muted-foreground mt-1">麻雀のルール設定を管理します</p>
         </div>
-        <Link href="/rules/new">
+        <Link prefetch={false} href="/rules/new">
           <Button className="gap-2">
             <Plus className="h-4 w-4" />
             新規作成

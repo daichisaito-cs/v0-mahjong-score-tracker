@@ -1,3 +1,4 @@
+import { leagueCards } from "@/lib/neon/page-reads"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClientWithUser } from "@/lib/supabase/server"
@@ -12,75 +13,81 @@ export default async function LeaguesPage() {
 
   const userId = user.id
 
-  // league_members と対局参加の両方からリーグIDを取得
-  const [membershipRes, gameLeagueRes] = await Promise.all([
-    supabase.from("league_members").select("league_id").eq("user_id", userId),
-    supabase
-      .from("game_results")
-      .select("games(league_id)")
-      .eq("user_id", userId)
-      .not("games.league_id", "is", null),
-  ])
-  if (membershipRes.error) throw membershipRes.error
+  const loadSupabase = async () => {
+    // league_members と対局参加の両方からリーグIDを取得
+    const [membershipRes, gameLeagueRes] = await Promise.all([
+      supabase.from("league_members").select("league_id").eq("user_id", userId),
+      supabase
+        .from("game_results")
+        .select("games(league_id)")
+        .eq("user_id", userId)
+        .not("games.league_id", "is", null),
+    ])
+    if (membershipRes.error) throw membershipRes.error
 
-  const memberLeagueIds = (membershipRes.data || []).map((m: any) => m.league_id).filter(Boolean)
-  const gameLeagueIds = (gameLeagueRes.data || [])
-    .map((r: any) => r.games?.league_id)
-    .filter(Boolean)
-  const leagueIds = Array.from(new Set([...memberLeagueIds, ...gameLeagueIds]))
+    const memberLeagueIds = (membershipRes.data || []).map((m: any) => m.league_id).filter(Boolean)
+    const gameLeagueIds = (gameLeagueRes.data || [])
+      .map((r: any) => r.games?.league_id)
+      .filter(Boolean)
+    const leagueIds = Array.from(new Set([...memberLeagueIds, ...gameLeagueIds]))
 
-  const query = supabase
-    .from("leagues")
-    .select(
-      `
-      id,
-      name,
-      description,
-      game_type,
-      owner_id,
-      created_at,
-      league_members (count),
-      rules (name)
-    `,
-    )
-    .order("created_at", { ascending: false })
+    const query = supabase
+      .from("leagues")
+      .select(
+        `
+        id,
+        name,
+        description,
+        game_type,
+        owner_id,
+        created_at,
+        league_members (count),
+        rules (name)
+      `,
+      )
+      .order("created_at", { ascending: false })
 
-  const leaguesRes =
-    leagueIds.length > 0
-      ? await query.or(`owner_id.eq.${userId},id.in.(${leagueIds.join(",")})`)
-      : await query.eq("owner_id", userId)
-  if (leaguesRes.error) throw leaguesRes.error
-  const leaguesRaw = (leaguesRes.data as any[]) || []
+    const leaguesRes =
+      leagueIds.length > 0
+        ? await query.or(`owner_id.eq.${userId},id.in.(${leagueIds.join(",")})`)
+        : await query.eq("owner_id", userId)
+    if (leaguesRes.error) throw leaguesRes.error
+    const leaguesRaw = (leaguesRes.data as any[]) || []
 
-  let leagues: any[] = leaguesRaw
+    let leagues: any[] = leaguesRaw
 
-  if (leaguesRaw.length > 0) {
-    const leagueIdsForGames = leaguesRaw.map((league) => league.id)
-    const { data: gamesData, error: gamesError } = await supabase
-      .from("games")
-      .select("league_id, played_at")
-      .in("league_id", leagueIdsForGames)
+    if (leaguesRaw.length > 0) {
+      const leagueIdsForGames = leaguesRaw.map((league) => league.id)
+      const { data: gamesData, error: gamesError } = await supabase
+        .from("games")
+        .select("league_id, played_at")
+        .in("league_id", leagueIdsForGames)
 
-    if (!gamesError) {
-      const statsMap = new Map<string, { count: number; start: string | null; end: string | null }>()
-      ;(gamesData || []).forEach((game: any) => {
-        if (!game.league_id) return
-        const current = statsMap.get(game.league_id) || { count: 0, start: null, end: null }
-        current.count += 1
-        const playedAt = game.played_at as string | null
-        if (playedAt) {
-          if (!current.start || playedAt < current.start) current.start = playedAt
-          if (!current.end || playedAt > current.end) current.end = playedAt
-        }
-        statsMap.set(game.league_id, current)
-      })
+      if (!gamesError) {
+        const statsMap = new Map<string, { count: number; start: string | null; end: string | null }>()
+        ;(gamesData || []).forEach((game: any) => {
+          if (!game.league_id) return
+          const current = statsMap.get(game.league_id) || { count: 0, start: null, end: null }
+          current.count += 1
+          const playedAt = game.played_at as string | null
+          if (playedAt) {
+            if (!current.start || playedAt < current.start) current.start = playedAt
+            if (!current.end || playedAt > current.end) current.end = playedAt
+          }
+          statsMap.set(game.league_id, current)
+        })
 
-      leagues = leaguesRaw.map((league) => {
-        const stats = statsMap.get(league.id) || { count: 0, start: null, end: null }
-        return { ...league, matchCount: stats.count, periodStart: stats.start, periodEnd: stats.end }
-      })
+        leagues = leaguesRaw.map((league) => {
+          const stats = statsMap.get(league.id) || { count: 0, start: null, end: null }
+          return { ...league, matchCount: stats.count, periodStart: stats.start, periodEnd: stats.end }
+        })
+      }
     }
+    return leagues
   }
+  const leagues = process.env.NEXT_PUBLIC_BACKEND === "neon"
+    ? await leagueCards(userId)
+    : await loadSupabase()
 
   const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleDateString("ja-JP") : "")
   const formatPeriod = (start?: string | null, end?: string | null) => {
@@ -97,7 +104,7 @@ export default async function LeaguesPage() {
           <h1 className="text-2xl font-bold text-foreground">リーグ</h1>
           <p className="text-muted-foreground">参加中のリーグ一覧</p>
         </div>
-        <Link href="/leagues/new">
+        <Link prefetch={false} href="/leagues/new">
           <Button className="gap-2">
             <Plus className="h-4 w-4" />
             新規作成
@@ -108,7 +115,7 @@ export default async function LeaguesPage() {
       {leagues.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2">
           {leagues.map((league) => (
-            <Link key={league.id} href={`/leagues/${league.id}`}>
+            <Link prefetch={false} key={league.id} href={`/leagues/${league.id}`}>
               <Card className="hover:bg-muted/40 transition-colors cursor-pointer h-full py-4 gap-0 border-border/70">
                 <CardHeader className="pt-1 pb-0">
                   <div className="flex items-start justify-between gap-3">
@@ -157,7 +164,7 @@ export default async function LeaguesPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground mb-4">まだリーグに参加していません</p>
-            <Link href="/leagues/new">
+            <Link prefetch={false} href="/leagues/new">
               <Button>リーグを作成する</Button>
             </Link>
           </CardContent>

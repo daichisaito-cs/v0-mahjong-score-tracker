@@ -11,6 +11,7 @@ const nextConfig = {
     // 一度訪れたページへの再訪問が瞬時になる（初期ロードに影響なし）
     staleTimes: {
       dynamic: 60,
+      static: 60,
     },
   },
 }

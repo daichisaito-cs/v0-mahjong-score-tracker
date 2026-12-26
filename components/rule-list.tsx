@@ -61,7 +61,7 @@ export function RuleList({ rules, currentUserId }: { rules: Rule[]; currentUserI
               </div>
               {rule.created_by === currentUserId && (
                 <div className="flex gap-2">
-                  <Link href={`/rules/${rule.id}/edit`}>
+                  <Link prefetch={false} href={`/rules/${rule.id}/edit`}>
                     <Button variant="outline" size="sm">
                       <Edit className="h-4 w-4" />
                     </Button>

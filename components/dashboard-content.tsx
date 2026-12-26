@@ -9,13 +9,7 @@ import { YakumanCard } from "@/components/yakuman-card"
 import { cn } from "@/lib/utils"
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts"
 
-interface GameResult {
-  rank: number
-  raw_score: number
-  point: number
-  created_at: string
-  games: { game_type: string; played_at: string } | null
-}
+type Score = [rank: number, rawScore: number, point: number]
 
 interface Rollup {
   game_type: string
@@ -37,7 +31,7 @@ interface YakumanRecord {
 
 interface DashboardContentProps {
   displayName: string | null
-  results: GameResult[]
+  results: Record<"three_player" | "four_player", Score[]>
   rollups: Rollup[]
   yakumanRecords?: YakumanRecord[]
 }
@@ -45,13 +39,7 @@ interface DashboardContentProps {
 export function DashboardContent({ displayName, results, rollups, yakumanRecords = [] }: DashboardContentProps) {
   const [gameType, setGameType] = useState<"four_player" | "three_player">("four_player")
 
-  const filteredResults = results
-    .filter((r) => r.games?.game_type === gameType)
-    .sort((a, b) => {
-      const aTime = new Date(a.games?.played_at || a.created_at).getTime()
-      const bTime = new Date(b.games?.played_at || b.created_at).getTime()
-      return aTime - bTime
-    })
+  const filteredResults = results[gameType].map(([rank, raw_score, point]) => ({ rank, raw_score, point }))
   const rankLimit = gameType === "four_player" ? 4 : 3
 
   const rollup = rollups.find((r) => r.game_type === gameType) || null
