@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server"
 
 export async function updateSession(request: NextRequest) {
   if (process.env.NEXT_PUBLIC_BACKEND === "neon") {
+    // This endpoint always validates the session itself before executing queries.
+    if (request.nextUrl.pathname === "/api/neon/query") return NextResponse.next()
     const session = await auth.api.getSession({ headers: request.headers })
     const path = request.nextUrl.pathname
     if (["/dashboard", "/games", "/leagues", "/mypage", "/users", "/rules"].some(p => path.startsWith(p)) && !session) {
