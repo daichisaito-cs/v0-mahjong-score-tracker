@@ -37,111 +37,79 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<{ display_name: string; avatar_url: string | null } | null>(null)
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      const supabase = createClient()
-      const { data: userData } = await supabase.auth.getUser()
-      if (!userData.user) return
+    const supabase = createClient()
+    let active = true
+    let revision = 0
+    let authEventReceived = false
 
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_name, avatar_url")
-        .eq("id", userData.user.id)
-        .single()
-      if (data) setProfile(data)
-    }
-
-    fetchProfile()
-
-    const handleProfileUpdate = (event: CustomEvent) => {
-      setProfile(event.detail)
-    }
-
-    window.addEventListener("profile-updated", handleProfileUpdate as EventListener)
-
-    const fetchPendingRequests = async () => {
-      const supabase = createClient()
-      const { data: userData } = await supabase.auth.getUser()
-      if (!userData.user) return
-
+    const fetchPendingRequests = async (id: string, version: number) => {
       const { data, error } = await supabase
         .from("friendships")
         .select("id")
-        .eq("addressee_id", userData.user.id)
+        .eq("addressee_id", id)
         .eq("status", "pending")
-
-      if (!error && data) {
-        setPendingCount(data.length)
-      }
+      if (active && version === revision && !error && data) setPendingCount(data.length)
     }
 
-    fetchPendingRequests()
+    let currentId: string | undefined
+    const syncUser = (user: import("@supabase/supabase-js").User | null) => {
+      if (!active) return
+      queryClient.setQueryData(["authUser"], user)
+      if (currentId === user?.id) return
+      currentId = user?.id
+      const version = ++revision
+      setProfile(null)
+      setPendingCount(0)
+      if (!user) return
 
-    const handleFriendRequestsUpdated = () => {
-      fetchPendingRequests()
+      // Leave the auth callback before starting the two independent reads.
+      void Promise.resolve().then(async () => {
+        if (!active || version !== revision) return
+        void fetchPendingRequests(user.id, version)
+        const { data } = await supabase
+          .from("profiles")
+          .select("display_name, avatar_url")
+          .eq("id", user.id)
+          .single()
+        if (active && version === revision && data) setProfile(data)
+      })
     }
 
-    window.addEventListener("friend-requests-updated", handleFriendRequestsUpdated as EventListener)
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      authEventReceived = true
+      syncUser(session?.user ?? null)
+    })
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!authEventReceived) syncUser(data.session?.user ?? null)
+    })
 
-    const supabase = createClient()
+    const handleProfileUpdate = (event: CustomEvent) => setProfile(event.detail)
+    const refreshPending = () => {
+      if (currentId) void fetchPendingRequests(currentId, revision)
+    }
+    window.addEventListener("profile-updated", handleProfileUpdate as EventListener)
+    window.addEventListener("friend-requests-updated", refreshPending)
     const channel = supabase
       .channel("friend-requests")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "friendships",
-        },
-        () => {
-          fetchPendingRequests()
-        },
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, refreshPending)
       .subscribe()
 
     return () => {
+      active = false
+      listener.subscription.unsubscribe()
       window.removeEventListener("profile-updated", handleProfileUpdate as EventListener)
-      window.removeEventListener("friend-requests-updated", handleFriendRequestsUpdated as EventListener)
+      window.removeEventListener("friend-requests-updated", refreshPending)
       supabase.removeChannel(channel)
-    }
-  }, [])
-
-  useEffect(() => {
-    const supabase = createClient()
-    const syncSession = async () => {
-      const { data } = await supabase.auth.getSession()
-      queryClient.setQueryData(["authUser"], data.session?.user ?? null)
-    }
-
-    syncSession()
-
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      queryClient.setQueryData(["authUser"], session?.user ?? null)
-    })
-
-    return () => {
-      data.subscription.unsubscribe()
     }
   }, [queryClient])
 
-  useEffect(() => {
-    const navHrefs = navigation.map((n) => n.href)
+  // Only warm a destination when there is navigation intent.
+  const warmRoute = (href: string) => {
     const conn = (navigator as any).connection
-    const shouldSkipPrefetch = Boolean(conn?.saveData) || ["slow-2g", "2g"].includes(conn?.effectiveType)
-    if (shouldSkipPrefetch) return
-
-    const run = () => {
-      navHrefs.forEach((href) => router.prefetch(href))
+    if (href !== pathname && !conn?.saveData && !["slow-2g", "2g"].includes(conn?.effectiveType)) {
+      router.prefetch(href)
     }
-
-    // Prefetch on idle to keep the UI responsive.
-    if (typeof (window as any).requestIdleCallback === "function") {
-      const id = (window as any).requestIdleCallback(run, { timeout: 1500 })
-      return () => (window as any).cancelIdleCallback?.(id)
-    }
-
-    const id = window.setTimeout(run, 500)
-    return () => window.clearTimeout(id)
-  }, [router])
+  }
 
   const handleSignOut = async () => {
     const supabase = createClient()
@@ -155,13 +123,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-border bg-card">
         <div className="container mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/dashboard" className="flex items-center" aria-label="Janki">
+          <Link prefetch={false} href="/dashboard" className="flex items-center" aria-label="Janki">
             <BrandLogo className="h-7 w-auto" />
           </Link>
 
           {/* Desktop Navigation */}
           <div className="flex items-center gap-2">
-            <Link href="/games/new">
+            <Link prefetch={false} href="/games/new">
               <Button size="sm" className="gap-2">
                 <Plus className="h-4 w-4" />
                 対局を記録
@@ -188,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   const showBadge = item.href === "/mypage" && pendingCount > 0
                   return (
                     <DropdownMenuItem key={item.name} asChild>
-                      <Link href={item.href} className="flex items-center gap-2">
+                      <Link prefetch={false} href={item.href} onMouseEnter={() => warmRoute(item.href)} onTouchStart={() => warmRoute(item.href)} className="flex items-center gap-2">
                         <item.icon className="h-4 w-4" />
                         {item.name}
                         {showBadge && (
@@ -222,8 +190,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             const showBadge = item.href === "/mypage" && pendingCount > 0
             return (
               <Link
+                prefetch={false}
                 key={item.name}
-                href={item.href}
+                href={item.href} onMouseEnter={() => warmRoute(item.href)} onTouchStart={() => warmRoute(item.href)}
                 className={cn(
                   "flex flex-col items-center gap-1 px-3 py-2 text-xs relative",
                   isActive ? "text-primary" : "text-muted-foreground",

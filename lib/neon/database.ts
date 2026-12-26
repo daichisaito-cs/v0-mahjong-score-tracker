@@ -12,9 +12,11 @@ export async function executeQuery(plan:QueryPlan,userId:string|null,admin=false
  if(!admin&&!userId)return {data:null,error:{message:'ログインが必要です'}}
  const client=await pool.connect();const params:any[]=[];const bind=(value:any)=>{params.push(value);return '$'+params.length}
  try{
- await client.query('BEGIN');await client.query("SET LOCAL statement_timeout='15000'")
- if(!admin){await client.query('SET LOCAL ROLE authenticated');await client.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[userId])}
- const keys=await fks(client)
+ // Send only fixed SQL together. Keep the identity bound separately and local to this transaction.
+ const begin = "BEGIN; SET LOCAL statement_timeout='15000'"
+ await client.query(admin ? begin : begin + "; SET LOCAL ROLE authenticated")
+ if (!admin) await client.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [userId])
+ const keys = plan.action === 'select' && plan.select?.includes('(') ? await fks(client) : []
  let serial=0
  const relation=(table:string,target:string,hint?:string)=>{const matches=keys.filter(f=>(f.source===table&&f.target===target)||(f.target===table&&f.source===target));return matches.find(f=>!hint||f.name===hint||f.column===hint)||matches[0]}
  function projection(table:string,alias:string,selection:string):string{

@@ -65,6 +65,7 @@ export function UserProfileContent({
   const getRollupForType = (gameType: "four_player" | "three_player") =>
     rollups.find((r) => r.game_type === gameType) || null
 
+  const dateFormatter = new Intl.DateTimeFormat("ja-JP", { month: "short", day: "numeric" })
   const createPointsHistory = (gameResults: GameResult[], gameType: "four_player" | "three_player") => {
     const rollup = getRollupForType(gameType)
     const basePoints = Number(rollup?.rolled_total_points ?? 0)
@@ -79,13 +80,11 @@ export function UserProfileContent({
       })
       .map((result, index) => {
         cumulativePoints += Number(result.point)
+        const date = new Date(result.games!.played_at || result.games!.created_at)
         return {
           game: baseGames + index + 1,
           points: cumulativePoints,
-          date: new Date(result.games!.played_at || result.games!.created_at).toLocaleDateString("ja-JP", {
-            month: "short",
-            day: "numeric",
-          }),
+          date: Number.isNaN(date.getTime()) ? "Invalid Date" : dateFormatter.format(date),
         }
       })
   }

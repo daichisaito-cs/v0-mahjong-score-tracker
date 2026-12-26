@@ -10,12 +10,11 @@ import { cn } from "@/lib/utils"
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts"
 
 interface GameResult {
-  id: string
   rank: number
   raw_score: number
   point: number
   created_at: string
-  games: { game_type: string; played_at: string; created_at: string } | null
+  games: { game_type: string; played_at: string } | null
 }
 
 interface Rollup {
@@ -99,16 +98,12 @@ export function DashboardContent({ displayName, results, rollups, yakumanRecords
   const lowScore =
     currentLowScore === null ? rolledLowScore : rolledLowScore === null ? currentLowScore : Math.min(rolledLowScore, currentLowScore)
 
+  let runningPoints = 0
   const pointsHistory = filteredResults.map((result, index) => {
-    const cumulativePoints =
-      filteredResults.slice(0, index + 1).reduce((sum, r) => sum + Number(r.point), 0) + rolledTotalPoints
+    runningPoints += Number(result.point)
     return {
       game: rolledGameCount + index + 1,
-      points: Number(cumulativePoints.toFixed(1)),
-      date: new Date(result.games?.played_at || result.created_at).toLocaleDateString("ja-JP", {
-        month: "short",
-        day: "numeric",
-      }),
+      points: Number((runningPoints + rolledTotalPoints).toFixed(1)),
     }
   })
 
@@ -169,6 +164,7 @@ export function DashboardContent({ displayName, results, rollups, yakumanRecords
                   dataKey="points"
                   stroke="#3b82f6"
                   strokeWidth={2}
+                  isAnimationActive={false}
                   dot={false}
                   activeDot={{ r: 6, fill: "#3b82f6" }}
                   connectNulls
