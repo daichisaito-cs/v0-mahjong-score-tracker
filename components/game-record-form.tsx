@@ -560,17 +560,6 @@ export function GameRecordForm({
         applied_uma_fourth: gameType === "four_player" ? (uma[3] ?? null) : null,
       }
 
-      let gameRes = await supabase.from("games").insert(snapshotPayload).select().single()
-      const missingSnapshotColumns =
-        gameRes.error &&
-        /applied_rule_|applied_starting_points|applied_return_points|applied_uma_/i.test(gameRes.error.message || "")
-      if (missingSnapshotColumns) {
-        gameRes = await supabase.from("games").insert(baseGamePayload).select().single()
-      }
-      const { data: game, error: gameError } = gameRes
-
-      if (gameError) throw gameError
-
       const gameResults = activeSeats.flatMap((seat, seatIndex) => {
         const seatCalc = seatCalcResults[seatIndex]
         const memberCount = seat.members.length
@@ -582,7 +571,6 @@ export function GameRecordForm({
         }
 
         return seat.members.map((member) => ({
-          game_id: game.id,
           user_id: member.userId || null,
           player_name: member.name,
           seat_index: seat.seatIndex,
@@ -594,30 +582,51 @@ export function GameRecordForm({
         }))
       })
 
-      const { error: resultsError } = await supabase.from("game_results").insert(gameResults)
-      if (resultsError) throw resultsError
-
-      // リーグ対局の場合、参加者を自動的にleague_membersに追加
-      if (leagueId !== "none") {
-        const participantUserIds = activeSeats
-          .flatMap((seat) => seat.members.map((m) => m.userId))
-          .filter((id): id is string => !!id)
-        const uniqueUserIds = Array.from(new Set(participantUserIds))
-        if (uniqueUserIds.length > 0) {
-          const newMembers = uniqueUserIds.map((uid) => ({
-            league_id: leagueId,
-            user_id: uid,
-          }))
-          // 既存メンバーは unique constraint で弾かれるので upsert で無視
-          await supabase
-            .from("league_members")
-            .upsert(newMembers, { onConflict: "league_id,user_id", ignoreDuplicates: true })
+      if (process.env.NEXT_PUBLIC_BACKEND === "neon") {
+        const response = await fetch("/api/neon/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "saveGame", game: snapshotPayload, results: gameResults }),
+        })
+        const saved = await response.json()
+        if (!response.ok || !saved.data?.id) throw new Error(saved.error?.message || "保存に失敗しました")
+      } else {
+        let gameRes = await supabase.from("games").insert(snapshotPayload).select().single()
+        const missingSnapshotColumns =
+          gameRes.error &&
+          /applied_rule_|applied_starting_points|applied_return_points|applied_uma_/i.test(gameRes.error.message || "")
+        if (missingSnapshotColumns) {
+          gameRes = await supabase.from("games").insert(baseGamePayload).select().single()
         }
-      }
+        const { data: game, error: gameError } = gameRes
 
-      const { error: pruneError } = await supabase.rpc("rollup_and_prune_games_for_user", { p_keep: 5000 })
-      if (pruneError) {
-        console.warn("[v0] rollup_and_prune_games_for_user failed:", pruneError)
+        if (gameError) throw gameError
+
+        const { error: resultsError } = await supabase.from("game_results").insert(gameResults.map(row => ({ ...row, game_id: game.id })))
+        if (resultsError) throw resultsError
+
+        // リーグ対局の場合、参加者を自動的にleague_membersに追加
+        if (leagueId !== "none") {
+          const participantUserIds = activeSeats
+            .flatMap((seat) => seat.members.map((m) => m.userId))
+            .filter((id): id is string => !!id)
+          const uniqueUserIds = Array.from(new Set(participantUserIds))
+          if (uniqueUserIds.length > 0) {
+            const newMembers = uniqueUserIds.map((uid) => ({
+              league_id: leagueId,
+              user_id: uid,
+            }))
+            // 既存メンバーは unique constraint で弾かれるので upsert で無視
+            await supabase
+              .from("league_members")
+              .upsert(newMembers, { onConflict: "league_id,user_id", ignoreDuplicates: true })
+          }
+        }
+
+        const { error: pruneError } = await supabase.rpc("rollup_and_prune_games_for_user", { p_keep: 5000 })
+        if (pruneError) {
+          console.warn("[v0] rollup_and_prune_games_for_user failed:", pruneError)
+        }
       }
 
       const newSessionResult: SessionResult = {
