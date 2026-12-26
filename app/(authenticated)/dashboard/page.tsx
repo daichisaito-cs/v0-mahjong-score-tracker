@@ -13,7 +13,7 @@ export default async function DashboardPage() {
     supabase.from("profiles").select("id, display_name").eq("id", userId).single(),
     supabase
       .from("game_results")
-      .select("id, rank, raw_score, point, created_at, games(game_type, played_at, created_at)")
+      .select("rank, raw_score, point, created_at, games(game_type, played_at)")
       .eq("user_id", userId)
       .order("created_at", { ascending: true }),
     supabase

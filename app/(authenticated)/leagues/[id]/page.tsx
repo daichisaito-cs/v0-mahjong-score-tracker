@@ -317,18 +317,24 @@ export default async function LeagueDetailPage({
   })
 
   const perPlayerSeries = new Map<string, number[]>()
-  chartPlayers.forEach((player) => {
-    const base = rollupTotalsMap.get(player.odIndex) ?? 0
-    let total = base
-    const series: number[] = []
-    gamesSorted.forEach((game: any) => {
-      const result = (game.game_results || []).find((r: any) => r.user_id === player.odIndex)
-      if (!result) return
-      total += Number(result.point)
+  const runningTotals = new Map<string, number>()
+  for (const player of chartPlayers) {
+    perPlayerSeries.set(player.odIndex, [])
+    runningTotals.set(player.odIndex, rollupTotalsMap.get(player.odIndex) ?? 0)
+  }
+  // Match the previous first-result-per-player behavior for shared seats.
+  for (const game of gamesSorted) {
+    const seen = new Set<string>()
+    for (const result of game.game_results || []) {
+      const id = result.user_id
+      const series = perPlayerSeries.get(id)
+      if (!series || seen.has(id)) continue
+      seen.add(id)
+      const total = (runningTotals.get(id) ?? 0) + Number(result.point)
+      runningTotals.set(id, total)
       series.push(Number(total.toFixed(2)))
-    })
-    perPlayerSeries.set(player.odIndex, series)
-  })
+    }
+  }
 
   const maxSeriesLength = Math.max(0, ...Array.from(perPlayerSeries.values()).map((series) => series.length))
   const pointsTimeline = Array.from({ length: maxSeriesLength }, (_, index) => {

@@ -75,7 +75,7 @@ export default async function MyPage({
 
   // PostgRESTは1リクエスト最大1000行なので、全件取れるまでページングする
   const fetchAllResults = async () => {
-    const pageSize = 1000
+    const pageSize = process.env.NEXT_PUBLIC_BACKEND === "neon" ? 5000 : 1000
     const rows: any[] = []
     for (let from = 0; ; from += pageSize) {
       const { data, error } = await supabase

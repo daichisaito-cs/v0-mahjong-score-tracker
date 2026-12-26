@@ -4,14 +4,17 @@ import { NextResponse, type NextRequest } from "next/server"
 
 export async function updateSession(request: NextRequest) {
   if (process.env.NEXT_PUBLIC_BACKEND === "neon") {
-    // This endpoint always validates the session itself before executing queries.
-    if (request.nextUrl.pathname === "/api/neon/query") return NextResponse.next()
-    const session = await auth.api.getSession({ headers: request.headers })
     const path = request.nextUrl.pathname
-    if (["/dashboard", "/games", "/leagues", "/mypage", "/users", "/rules"].some(p => path.startsWith(p)) && !session) {
+    const protectedPage = ["/dashboard", "/games", "/leagues", "/mypage", "/users", "/rules"]
+      .some(prefix => path.startsWith(prefix))
+    const authPage = path === "/auth/login" || path === "/auth/sign-up"
+    // Only these routes use the session for redirects. API handlers check their own access.
+    if (!protectedPage && !authPage) return NextResponse.next()
+    const session = await auth.api.getSession({ headers: request.headers })
+    if (protectedPage && !session) {
       return NextResponse.redirect(new URL("/auth/login", request.url))
     }
-    if (session && ["/auth/login", "/auth/sign-up"].includes(path)) return NextResponse.redirect(new URL("/dashboard", request.url))
+    if (session && authPage) return NextResponse.redirect(new URL("/dashboard", request.url))
     return NextResponse.next({ request })
   }
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
